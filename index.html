@@ -471,6 +471,13 @@ input,select,textarea,.csb{font-size:max(16px,1rem)}
 .stmt .extra{margin:-2px 0 14px;color:var(--bsub);font-size:0.875rem;font-weight:500}
 .extra:empty{display:none}
 #fEnd[hidden]{display:none}
+/* toast: anchored to both sides so it gets the full width; message left, action right */
+.toast{left:12px;right:12px;margin:0 auto;width:fit-content;max-width:min(480px,calc(100vw - 24px));transform:none;display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 8px 8px 18px;border-radius:20px;animation:tsrise .35s cubic-bezier(.22,1,.36,1)}
+.toast:has(#tUndo[hidden]){padding-right:18px}
+#tMsg{flex:1 1 auto;font-size:0.9375rem;font-weight:500;line-height:1.35;overflow-wrap:anywhere;padding:6px 0}
+.toast button{flex:none;white-space:nowrap;min-height:40px;padding:0 16px;border-radius:999px;font:600 0.875rem Geist,system-ui,sans-serif}
+@keyframes tsrise{from{opacity:0;transform:translateY(10px) scale(.97)}}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}}
 </style>
 </head>
 <body>
