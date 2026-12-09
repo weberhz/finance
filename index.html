@@ -471,6 +471,25 @@ input,select,textarea,.csb{font-size:max(16px,1rem)}
 .stmt .extra{margin:-2px 0 14px;color:var(--bsub);font-size:0.875rem;font-weight:500}
 .extra:empty{display:none}
 #fEnd[hidden]{display:none}
+/* Resumo: person pickers scroll sideways instead of wrapping */
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px;margin:0 -2px 12px}
+.chips.scroll::-webkit-scrollbar{display:none}
+.chips.scroll .chip{flex:none}
+#catWho .chip:not([aria-pressed=true]){background:var(--card)}
+#p-resumo .band.mist .sec{margin-bottom:14px}
+#evoHead{margin:4px 0 12px}
+/* invoice chart */
+.fig.evo{min-height:260px;margin-top:0}
+.fig.evo>svg{inset:0}
+#evo .grid{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+#evo .base{stroke:color-mix(in srgb,var(--mut) 40%,transparent);stroke-width:1}
+#evo .ax{fill:var(--mut);font-size:0.75rem}
+#evo .mo{fill:var(--mut);font-size:0.8125rem}
+#evo .mo.on,#evo .vl{fill:var(--ink);font-weight:650}
+#evo .vl{font-size:0.875rem;font-variant-numeric:tabular-nums}
+#evo .now{fill:var(--g)}
+#evo .hit{fill:transparent;cursor:pointer}
+#evo .bar{transition:fill-opacity .15s}
 /* Resumo: tap a category to see its expenses */
 .cbars>li.cbi{padding:0;gap:0}
 .cbbtn{display:grid;gap:8px;width:100%;padding:11px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:10px}
@@ -540,11 +559,11 @@ input,select,textarea,.csb{font-size:max(16px,1rem)}
 <div class="panel" id="p-resumo" role="tabpanel" hidden>
 <section class="band"><div class="wrap">
   <div class="sechd mhd"><div class="grow"><p class="eyebrow mlede">Fatura</p><h2 class="sec" id="mTitle"></h2></div><div class="stepper" role="group" aria-label="Trocar fatura"><button class="nav" id="mPrev" type="button" aria-label="Fatura anterior"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="sdiv"></span><button class="nav" id="mNext" type="button" aria-label="Próxima fatura"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
-  <div class="mgrid"><div><p class="big2" id="mTotal"></p><div id="mMet" class="mets"></div><h3 class="eyebrow" style="margin:18px 0 4px">Por pessoa</h3><div id="mPeople" class="mets"></div></div><div><h3 class="eyebrow" style="margin:0 0 10px">Seus gastos por categoria</h3><ul id="catBars" class="cbars"></ul></div></div>
+  <div class="mgrid"><div><p class="big2" id="mTotal"></p><div id="mMet" class="mets"></div><h3 class="eyebrow" style="margin:18px 0 4px">Por pessoa</h3><div id="mPeople" class="mets"></div></div><div><h3 class="eyebrow" style="margin:0 0 8px">Gastos por categoria</h3><div class="chips scroll" id="catWho" role="group" aria-label="Mostrar categorias de"></div><ul id="catBars" class="cbars"></ul></div></div>
 </div></section>
 <section class="band mist"><div class="wrap">
   <h2 class="sec">Quanto cai em cada fatura</h2>
-  <div class="chips" id="evoWho" role="group" aria-label="Mostrar valor de"></div>
+  <div class="chips scroll" id="evoWho" role="group" aria-label="Mostrar valor de"></div>
   <p class="evohead" id="evoHead"></p>
   <div class="fig evo"><svg id="evo" role="img" aria-label="Gráfico de barras da evolução da fatura"></svg></div>
   <details class="tbl"><summary>Ver tabela</summary><table><thead><tr><th>Fatura</th><th class="num">Valor</th><th class="num">Variação</th></tr></thead><tbody id="evoTbl"></tbody></table></details>
@@ -717,45 +736,54 @@ const pCol=p=>{const i=PEOPLE.indexOf(p);return `var(--c${i<0?11:i+1})`};
 const tip=$('#tip');let tipOn=null;
 function showTip(html,x,y,key){tip.innerHTML=html;tip.hidden=false;const w=tip.offsetWidth;tip.style.left=Math.max(w/2+8,Math.min(innerWidth-w/2-8,x))+'px';tip.style.top=Math.max(tip.offsetHeight+20,y)+'px';tipOn=key}
 const hideTip=()=>{tip.hidden=true;tipOn=null};
-let openCat=null;
+let openCat=null,catP=ME;
 function drawPie(cats,tot,ms,mine){const ul=$('#catBars');
-  if(!tot){ul.innerHTML='<li class="note cbempty">Nenhum gasto seu nesta fatura.</li>';return}
+  if(!tot){ul.innerHTML=`<li class="note cbempty">Nenhum gasto de ${esc(catP)} nesta fatura.</li>`;return}
   const mx=cats[0][1];if(openCat&&!cats.some(c=>c[0]===openCat))openCat=null;
-  const sub=k=>ms.filter(x=>x.e.cat===k&&mine(x)>0).map(x=>{const e=x.e,m=mine(x),meta=[dm(x.d||e.date)];if(x.n>1)meta.push(`parcela ${x.i+1}/${x.n}`);if(x.rec)meta.push('assinatura');if(x.ext)meta.push('fora do cartão');if(m!==x.v)meta.push('sua parte de '+brl(x.v));
+  const sub=k=>ms.filter(x=>x.e.cat===k&&mine(x)>0).map(x=>{const e=x.e,m=mine(x),meta=[dm(x.d||e.date)];if(x.n>1)meta.push(`parcela ${x.i+1}/${x.n}`);if(x.rec)meta.push('assinatura');if(x.ext)meta.push('fora do cartão');if(m!==x.v)meta.push('total '+brl(x.v));
     return `<li><button type="button" class="cbit" data-ed="${esc(e.id)}" aria-label="Editar ${esc(e.desc)}, ${brl(m)}"><span><b>${esc(e.desc)}</b><small>${meta.join(' · ')}</small></span><b>${brl(m)}</b></button></li>`}).join('');
   ul.innerHTML=cats.map(([k,v])=>{const op=k===openCat;return `<li class="cbi${op?' open':''}"><button type="button" class="cbbtn" data-cat="${esc(k)}" aria-expanded="${op}"><span class="cbtop"><span><i style="background:${catCol(k)}"></i>${esc(k)}</span><b>${brl(v)}</b><small>${Math.round(v/tot*100)}%</small><svg class="cbchev" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="cbtr" aria-hidden="true"><i style="width:${Math.max(2,v/mx*100).toFixed(1)}%;background:${catCol(k)}"></i></span></button>${op?`<ul class="cbsub">${sub(k)}</ul>`:''}</li>`}).join('')}
+$('#catWho').addEventListener('click',ev=>{const b=ev.target.closest('[data-cp]');if(!b)return;catP=b.dataset.cp;openCat=null;render();const f=[...document.querySelectorAll('#catWho [data-cp]')].find(x=>x.dataset.cp===catP);if(f)f.focus({preventScroll:true})});
 $('#catBars').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.cat){const k=b.dataset.cat;openCat=openCat===k?null:k;render();const f=[...document.querySelectorAll('#catBars [data-cat]')].find(x=>x.dataset.cat===k);if(f)f.focus({preventScroll:true});return}
   if(b.dataset.ed)editRow(b.dataset.ed)});
 let evoP='Total';
-function evoChips(){$('#evoWho').innerHTML=['Total',...PEOPLE].map(p=>`<button type="button" class="chip" data-ep="${esc(p)}" aria-pressed="${p===evoP}">${p==='Total'?'Fatura inteira':esc(p)}</button>`).join('')}
+function evoRange(){const cur=invKey(today()),nw=($('#evo').clientWidth||999)<520;let lo=addM(cur,nw?-4:-6),hi=addM(cur,nw?2:3);if(rk<lo)lo=rk;if(rk>hi)hi=rk;return{cur,lo,hi}}
+function evoChips(){const{lo,hi}=evoRange(),ps=new Set();S.exp.flatMap(parcels).forEach(x=>{if(x.k>=lo&&x.k<=hi)x.ps.forEach(s=>ps.add(s.p))});ps.add(ME);if(evoP!=='Total')ps.add(evoP);
+  const ord=[...ps].sort((a,b)=>(PEOPLE.indexOf(a)+99)%99-(PEOPLE.indexOf(b)+99)%99);
+  $('#evoWho').innerHTML=['Total',...ord].map(p=>`<button type="button" class="chip" data-ep="${esc(p)}" aria-pressed="${p===evoP}">${p==='Total'?'Fatura inteira':esc(p)}</button>`).join('')}
 $('#evoWho').addEventListener('click',ev=>{const b=ev.target.closest('[data-ep]');if(!b)return;evoP=b.dataset.ep;evoChips();drawEvo();const f=$(`#evoWho [data-ep="${evoP}"]`);if(f)f.focus()});
-function evoData(){const cur=invKey(today()),all=S.exp.flatMap(parcels),rows=[];
-  for(let i=-6;i<=3;i++){const k=addM(cur,i),its=all.filter(x=>x.k===k);
-    const v=evoP==='Total'?its.reduce((s,x)=>s+x.v,0):its.flatMap(x=>x.ps).filter(s=>s.p===evoP).reduce((s,x)=>s+x.v,0);rows.push({k,v,fut:k>cur,cur:k===cur})}
-  while(rows.length&&!rows[0].cur&&rows[0].v===0)rows.shift();
-  while(rows.length&&rows[rows.length-1].fut&&rows[rows.length-1].v===0)rows.pop();return rows}
+function evoData(){const{cur,lo,hi}=evoRange(),all=S.exp.flatMap(parcels),rows=[];
+  for(let k=lo;k<=hi;k=addM(k,1)){const its=all.filter(x=>x.k===k);
+    const v=evoP==='Total'?its.reduce((s,x)=>s+x.v,0):its.flatMap(x=>x.ps).filter(s=>s.p===evoP).reduce((s,x)=>s+x.v,0);rows.push({k,v,fut:k>cur,cur:k===cur,sel:k===rk})}
+  while(rows.length>1&&!rows[0].cur&&!rows[0].sel&&rows[0].v===0)rows.shift();
+  while(rows.length>1&&rows[rows.length-1].fut&&!rows[rows.length-1].sel&&rows[rows.length-1].v===0)rows.pop();return rows}
 const MAB=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const mab=k=>MAB[+k.slice(5,7)-1];
-function drawEvo(){const svg=$('#evo'),d=evoData(),W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
-  const col=evoP==='Total'?'var(--g)':pCol(evoP),cur=d.find(x=>x.cur),ci=d.indexOf(cur),prev=ci>0?d[ci-1]:null;
-  const who=evoP==='Total'?'Fatura de '+mName(cur.k):`${esc(evoP)} na fatura de ${mName(cur.k)}`;
-  let delta='';if(prev&&prev.v>0){const p=Math.round((cur.v-prev.v)/prev.v*100);delta=p===0?` · igual a ${mName(prev.k)}`:` · <span class="${p>0?'up':'down'}">${p>0?'↑':'↓'} ${Math.abs(p)}%</span> em relação a ${mName(prev.k)}`}
-  $('#evoHead').innerHTML=`${who}: <b>${brl(cur.v)}</b>${delta}`;
-  const mx=Math.max(1,...d.map(x=>x.v)),step=[1e3,2e3,5e3,1e4,2e4,5e4,1e5,2e5,5e5,1e6].find(s=>mx/s<=4)||1e6,top=Math.ceil(mx/step)*step;
-  const sm=W<520,L=sm?14:64,Rr=14,T=28,B=40,iw=W-L-Rr,ih=H-T-B,band=iw/d.length,bw=Math.min(56,band*.62),y=v=>T+ih-v/top*ih;
-  let g='<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="'+col+'" opacity=".25"/><line x1="0" y1="0" x2="0" y2="6" stroke="'+col+'" stroke-width="2.5"/></pattern></defs>';
-  for(let t=0;t<=top;t+=step){const yy=y(t).toFixed(1);g+=`<line class="grid" x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}"/>`;if(!sm)g+=`<text x="${L-8}" y="${(+yy+4).toFixed(1)}" text-anchor="end">${brl(t).replace(/,00$/,'')}</text>`}
-  d.forEach((r,i)=>{const cx=L+band*i+band/2,x=cx-bw/2,h=Math.max(r.v?2:0,ih-(y(r.v)-T)),yt=T+ih-h,rad=Math.min(4,h);
-    if(h)g+=`<path d="M${x} ${T+ih}V${yt+rad}Q${x} ${yt} ${x+rad} ${yt}H${x+bw-rad}Q${x+bw} ${yt} ${x+bw} ${yt+rad}V${T+ih}Z" fill="${r.fut?'url(#hatch)':col}" opacity="${r.cur||r.fut?1:.55}"/>`;
-    g+=`<text x="${cx}" y="${H-16}" text-anchor="middle"${r.cur?' class="vl"':''}>${mab(r.k)}${r.k.slice(0,4)!==today().slice(0,4)&&(i===0||mab(r.k)==='jan')?' '+r.k.slice(2,4):''}</text>`;
-    if(r.cur||(!sm&&r.v===mx&&!r.cur))g+=`<text class="vl" x="${cx}" y="${yt-8}" text-anchor="middle">${brl(r.v).replace(/,\d\d$/,'')}</text>`;
-    g+=`<rect class="hit" data-i="${i}" x="${L+band*i}" y="${T}" width="${band}" height="${ih}"/>`});
+const brl0=c=>brl(Math.round(c/100)*100).replace(/,00$/,'');
+function drawEvo(){const svg=$('#evo'),d=evoData(),W=svg.clientWidth,H=svg.clientHeight;if(!W||!H||!d.length)return;
+  const col=evoP==='Total'?'var(--g)':pCol(evoP),sel=d.find(x=>x.sel)||d.find(x=>x.cur)||d[d.length-1],si=d.indexOf(sel),prev=si>0?d[si-1]:null;
+  const who=(evoP==='Total'?'Fatura de ':`${esc(evoP)} na fatura de `)+mName(sel.k)+(sel.fut?' (prevista)':'');
+  let delta='';if(prev&&prev.v>0){const p=Math.round((sel.v-prev.v)/prev.v*100);delta=p===0?` · igual a ${mName(prev.k)}`:` · <span class="${p>0?'up':'down'}">${p>0?'↑':'↓'} ${Math.abs(p)}%</span> em relação a ${mName(prev.k)}`}
+  $('#evoHead').innerHTML=`${who}: <b>${brl(sel.v)}</b>${delta}`;
+  const mx=Math.max(1,...d.map(x=>x.v)),step=[5e3,1e4,2e4,5e4,1e5,2e5,5e5,1e6,2e6,5e6,1e7].find(s=>mx/s<=4)||1e7,top=Math.max(step,Math.ceil(mx/step)*step);
+  const P=W<520?14:20,L=P,R=P,T=34,B=44,iw=W-L-R,ih=H-T-B,base=T+ih,band=iw/d.length,bw=Math.min(W<520?30:44,band*.58),y=v=>base-v/top*ih;
+  let g='';
+  for(let t=step;t<=top;t+=step){const yy=y(t).toFixed(1);g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}"/><text class="ax" x="${L}" y="${(+yy-6).toFixed(1)}">${brl0(t)}</text>`}
+  d.forEach((r,i)=>{const cx=L+band*i+band/2,x=cx-bw/2,h=r.v?Math.max(3,base-y(r.v)):0,yt=base-h,rad=Math.min(6,h,bw/2);
+    const st=r.sel?`fill="${col}"`:r.fut?`fill="${col}" fill-opacity=".14" stroke="${col}" stroke-opacity=".7" stroke-width="1.5" stroke-dasharray="4 3"`:`fill="${col}" fill-opacity=".3"`;
+    if(h)g+=`<path class="bar" d="M${x} ${base}V${yt+rad}Q${x} ${yt} ${x+rad} ${yt}H${x+bw-rad}Q${x+bw} ${yt} ${x+bw} ${yt+rad}V${base}Z" ${st}/>`;
+    if(r.sel)g+=`<text class="vl" x="${cx}" y="${(yt-9).toFixed(1)}" text-anchor="middle">${brl0(r.v)}</text>`;
+    g+=`<text class="mo${r.sel?' on':''}" x="${cx}" y="${H-22}" text-anchor="middle">${mab(r.k)}${band>=46&&r.k.slice(0,4)!==today().slice(0,4)&&(i===0||mab(r.k)==='jan')?' '+r.k.slice(2,4):''}</text>`;
+    if(r.cur)g+=`<circle cx="${cx}" cy="${H-11}" r="2.5" class="now"/>`;
+    g+=`<rect class="hit" data-i="${i}" x="${L+band*i}" y="${T-20}" width="${band}" height="${H-T+20}"/>`});
+  g+=`<line class="base" x1="${L}" x2="${W-R}" y1="${base}" y2="${base}"/>`;
   svg.innerHTML=g;svg._d=d;
   $('#evoTbl').innerHTML=d.map((r,i)=>{const p=i&&d[i-1].v?Math.round((r.v-d[i-1].v)/d[i-1].v*100):null;return `<tr><td>${mName(r.k)}${r.cur?' (atual)':r.fut?' (prevista)':''}</td><td class="num">${brl(r.v)}</td><td class="num">${p===null?'—':(p>0?'+':'')+p+'%'}</td></tr>`}).join('')}
-$('#evo').addEventListener('pointermove',ev=>{const h=ev.target.closest('.hit'),svg=$('#evo');if(!h||!svg._d){hideTip();return}const i=+h.dataset.i,r=svg._d[i],pv=i?svg._d[i-1]:null;
+$('#evo').addEventListener('pointermove',ev=>{if(ev.pointerType==='touch')return;const h=ev.target.closest('.hit'),svg=$('#evo');if(!h||!svg._d){hideTip();return}const i=+h.dataset.i,r=svg._d[i],pv=i?svg._d[i-1]:null;
   const p=pv&&pv.v?Math.round((r.v-pv.v)/pv.v*100):null,b=h.getBoundingClientRect();
   showTip(`<b>Fatura de ${mName(r.k)}${r.cur?' (atual)':r.fut?' (prevista)':''}</b>${evoP==='Total'?'':esc(evoP)+': '}${brl(r.v)}${p===null?'':`<br>${p>0?'+':''}${p}% vs ${mName(pv.k)}`}`,b.left+b.width/2,ev.clientY,'e'+i)});
+$('#evo').addEventListener('click',ev=>{const h=ev.target.closest('.hit'),svg=$('#evo');if(!h||!svg._d)return;const r=svg._d[+h.dataset.i];if(r&&r.k!==rk){rk=r.k;openCat=null;hideTip();render()}});
 $('#evo').addEventListener('pointerleave',hideTip);
 document.addEventListener('pointerdown',ev=>{if(!ev.target.closest('#evo'))hideTip()});
 addEventListener('scroll',hideTip,{passive:true});
@@ -779,7 +807,9 @@ function render(){
   {const t=mName(rk);$('#mTitle').textContent=t[0].toUpperCase()+t.slice(1)}$('#mTotal').textContent=brl(rt);
   $('#mMet').innerHTML=!rs.length?'<p class="note">Nenhuma compra nesta fatura.</p>':`<div><span>Cartão de crédito</span><b>${brl(rt-rx)}</b></div>`+(rx?`<div><span>Fora do cartão</span><b>${brl(rx)}</b></div>`:'');
   $('#mPeople').innerHTML=sumBy(rs.flatMap(x=>x.ps)).map(([p,v])=>`<div><span>${esc(p)}</span><b>${brl(v)}</b></div>`).join('');
-  const mine=x=>x.ps.filter(s=>s.p===ME).reduce((a,s)=>a+s.v,0),co={};rs.forEach(x=>{const v=mine(x);if(v)co[x.e.cat]=(co[x.e.cat]||0)+v});
+  {const ps=new Set(rs.flatMap(x=>x.ps.map(s=>s.p)));ps.add(ME);ps.add(catP);const ord=[...ps].sort((a,b)=>(PEOPLE.indexOf(a)+99)%99-(PEOPLE.indexOf(b)+99)%99);
+    $('#catWho').innerHTML=ord.map(p=>`<button type="button" class="chip" data-cp="${esc(p)}" aria-pressed="${p===catP}">${esc(p)}</button>`).join('')}
+  const mine=x=>x.ps.filter(s=>s.p===catP).reduce((a,s)=>a+s.v,0),co={};rs.forEach(x=>{const v=mine(x);if(v)co[x.e.cat]=(co[x.e.cat]||0)+v});
   const cats=Object.entries(co).sort((a,b)=>b[1]-a[1]),ct=cats.reduce((a,c)=>a+c[1],0);
   drawPie(cats,ct,rs,mine);evoChips();drawEvo();
   const qq=q.toLowerCase(),all=S.exp.filter(e=>!qq||(e.desc+' '+e.cat+' '+(MET[e.met]||'')+(e.rec?' assinatura mensal':'')+(e.due?' fora do cartão':'')+' '+shares(e).map(s=>s.p).join(' ')).toLowerCase().includes(qq)).sort((a,b)=>b.date.localeCompare(a.date));
