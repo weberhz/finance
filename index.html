@@ -432,14 +432,16 @@ h1{font-size:2.125rem;font-weight:700;letter-spacing:-.03em}
 .stmt{--bsub:rgba(244,255,248,.94);background:radial-gradient(120% 90% at 0% 0%,#0d7449 0%,transparent 60%),linear-gradient(140deg,#0c7a4d 0%,#0a6342 50%,#073826 100%)}
 .btn.primary,.whobox .btn.dark,.toast button{background:light-dark(#087a47,#22b46e);color:light-dark(#fff,#03140b);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 22px -12px light-dark(rgba(8,122,71,.8),rgba(0,0,0,.6))}
 .tabs a{font-size:0.6875rem}
-/* header: large title collapses to an inline title on scroll; save status appears only briefly */
-.hd h1{transition:font-size .28s cubic-bezier(.22,1,.36,1),letter-spacing .28s}
-.hd .hdrow{transition:padding .28s cubic-bezier(.22,1,.36,1)}
-.hd.sm .hdrow{padding-top:10px;padding-bottom:8px}
-.hd.sm h1{font-size:1.0625rem;font-weight:650;letter-spacing:-.01em}
+/* header: the large title scrolls away with the page and a small title fades into the bar.
+   Nothing changes size while scrolling, so the scroll never stalls: only opacity and transform animate. */
+.hd .hdrow{min-height:46px;padding-top:0;padding-bottom:0;flex-wrap:nowrap}
+.hdt{font:650 1.0625rem/1.2 Geist,system-ui,sans-serif;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translateY(6px);transition:opacity .22s ease,transform .22s ease;will-change:opacity,transform}
+.hd.sm .hdt{opacity:1;transform:none}
+.hd::before{opacity:0;transition:opacity .22s ease}.hd.sm::before{opacity:1}
+.bigt{position:relative;z-index:1;margin-top:calc(-46px - env(safe-area-inset-top));padding:calc(env(safe-area-inset-top) + 10px) max(5vw,16px,env(safe-area-inset-right)) 6px max(5vw,16px,env(safe-area-inset-left));pointer-events:none}
 .hd .save{opacity:0;transform:translateY(-4px);transition:opacity .3s,transform .3s;pointer-events:none}
 .hd .save.show{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){.hd h1,.hd .hdrow,.hd .save{transition:none}}
+@media(prefers-reduced-motion:reduce){.hdt,.hd::before,.hd .save{transition:none}}
 
 /* mobile / home-screen app */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation;background:var(--bg);overscroll-behavior-y:none}
@@ -594,7 +596,8 @@ input,select,textarea,.csb{font-size:max(16px,1rem)}
 </head>
 <body>
 <div id="app">
-<header class="hd"><div class="wrap hdrow"><h1 id="pgTitle">Novo gasto</h1><span id="save" class="save">Carregando…</span></div></header>
+<header class="hd"><div class="wrap hdrow"><span class="hdt" id="pgTitleSm" aria-hidden="true">Novo gasto</span><span id="save" class="save">Carregando…</span></div></header>
+<div class="wrap bigt"><h1 id="pgTitle">Novo gasto</h1></div>
 
 <main>
 <div class="nagw" id="bkNag" hidden><div class="nag" role="status"><span id="bkNagTxt"></span><div class="row"><button class="btn primary sm" id="bkNagDl" type="button">Baixar backup</button><button class="btn ghost sm" id="bkNagLater" type="button">Depois</button></div></div></div>
@@ -627,7 +630,7 @@ input,select,textarea,.csb{font-size:max(16px,1rem)}
     <label class="tog" id="dueWrap" hidden><span>Somar ao total devido do mês<small>Não passou no cartão, mas entra na conta da fatura (sem usar o limite)</small></span><input type="checkbox" id="fDue" role="switch"></label>
     <div class="lbl"><span id="l-fDate">Data</span><div class="seg" id="segDate" role="radiogroup" aria-labelledby="l-fDate"><button type="button" role="radio" data-d="0">Hoje</button><button type="button" role="radio" data-d="1">Ontem</button><button type="button" role="radio" data-d="x">Outra data</button></div><div id="dWrap" hidden><input id="fDate" type="date" aria-labelledby="l-fDate"></div></div>
     <div class="two"><div class="lbl"><span id="l-fCat">Categoria</span><select id="fCat" hidden></select></div><div class="lbl" id="nWrap"><span id="l-fN">Parcelas</span><select id="fN" hidden></select></div></div>
-    <label class="tog" id="recWrap"><span>Assinatura mensal<small>Cobra o mesmo valor todo mês, a partir desta data</small></span><input type="checkbox" id="fRec" role="switch"></label>
+    <input type="checkbox" id="fRec" hidden aria-hidden="true" tabindex="-1">
     <div class="lbl" id="recFromWrap" hidden><span id="l-recFrom">O novo valor vale</span><div class="seg" id="segRecFrom" role="radiogroup" aria-labelledby="l-recFrom"><button type="button" role="radio" data-rf="next" id="rfNext">Daqui pra frente</button><button type="button" role="radio" data-rf="all">Em todas as faturas</button></div><small class="rfnote" id="rfNote"></small></div>
     <fieldset><legend id="whoLeg">Quem gastou</legend><div class="chips" id="fWho"></div><div class="split" id="fSplit"></div></fieldset>
     <p id="fHint" class="hint"></p>
@@ -997,18 +1000,20 @@ $('#f').addEventListener('submit',ev=>{ev.preventDefault();const desc=$('#fDesc'
   if(editId){const i=S.exp.findIndex(x=>x.id===editId);if(i>=0)S.exp[i]=e}else S.exp.push(e);
   if(inBill(e)){vk=invKey(date);rk=vk}const wasEdit=!!editId;resetForm();
   flash=wasEdit?`“${desc}” atualizado.`:`“${desc}” adicionado`+(rec?' como assinatura mensal':'')+(inBill(e)?` à fatura de ${mName(vk)}.`:'.');toast(flash);pending=true;commit();if(wasEdit)location.hash=editFrom;else $('#fDesc').focus()});
-$('#fDup').onclick=()=>{editId=null;dOther=false;$('#fDate').value=today();$('#fRec').checked=false;$('#fTitle').textContent='Novo gasto';$('#fSubmit').textContent='Adicionar';$('#fCancel').hidden=true;$('#fEnd').hidden=true;$('#fDup').hidden=true;$('#fErr').textContent='';hint();
+$('#fDup').onclick=()=>{editId=null;dOther=false;$('#fDate').value=today();$('#fRec').checked=isSubCat($('#fCat').value);$('#fTitle').textContent='Novo gasto';$('#fSubmit').textContent='Adicionar';$('#fCancel').hidden=true;$('#fEnd').hidden=true;$('#fDup').hidden=true;$('#fErr').textContent='';hint();
   window.scrollTo(0,0);toast('Copiado com a data de hoje. Ajuste o que precisar e toque em Adicionar.');$('#fVal').focus({preventScroll:true})};
 $('#fCancel').onclick=()=>{const w=!!editId;resetForm();if(w)location.hash=editFrom};
 ['#fVal','#fDate','#fMet','#fN'].forEach(s=>$(s).addEventListener('input',hint));
-$('#fCat').addEventListener('input',()=>{catTouched=true;$('#fSug').textContent=''});
+/* the Assinaturas category makes the expense repeat every month */
+const isSubCat=c=>/^assinatura/i.test(String(c||'').trim());
+$('#fCat').addEventListener('input',()=>{catTouched=true;$('#fSug').textContent='';$('#fRec').checked=isSubCat($('#fCat').value);hint()});
 /* suggest category and person from earlier expenses with the same description */
 function suggest(){if(editId)return;const v=$('#fDesc').value.trim().toLowerCase(),box=$('#fSug');if(v.length<2){box.textContent='';return}
   let m=S.exp.filter(e=>e.desc.trim().toLowerCase()===v);if(!m.length&&v.length>=3)m=S.exp.filter(e=>e.desc.trim().toLowerCase().startsWith(v));
   if(!m.length){box.textContent='';return}
   const top=f=>{const o={};m.forEach(e=>{const k=f(e);if(k)o[k]=(o[k]||0)+1});return Object.entries(o).sort((a,b)=>b[1]-a[1])[0]?.[0]||''};
   const cat=top(e=>e.cat),p=top(e=>{const s=shares(e);return s.length===1?s[0].p:''}),got=[];
-  if(!catTouched&&cat&&CATS.includes(cat)&&$('#fCat').value!==cat){$('#fCat').value=cat;got.push(cat)}else if(!catTouched&&cat===$('#fCat').value)got.push(cat);
+  if(!catTouched&&cat&&CATS.includes(cat)&&$('#fCat').value!==cat){$('#fCat').value=cat;$('#fRec').checked=isSubCat(cat);got.push(cat)}else if(!catTouched&&cat===$('#fCat').value)got.push(cat);
   if(!whoTouched&&p&&whoMode==='closed'&&!(who.length===1&&who[0]===p)){who=[p];splitVals={};chips();got.push(p)}else if(!whoTouched&&p&&who.length===1&&who[0]===p&&p!==ME)got.push(p);
   box.textContent=got.length?`Sugerido pelos gastos anteriores: ${got.join(' · ')}`:'';hint()}
 $('#fDesc').addEventListener('input',suggest);['#fRec','#fDue'].forEach(s=>$(s).addEventListener('change',hint));
@@ -1098,13 +1103,13 @@ $('#catsL').addEventListener('click',ev=>{const b=ev.target.closest('button');if
   if(b.dataset.delC){const i=+b.dataset.delC,o=CATS[i],cur=$('#fCat').value;CATS.splice(i,1);fillCats(cur===o?CATS[0]:cur);pending=true;commit();toast(`${o} saiu da lista.`,()=>{CATS.splice(i,0,o);fillCats($('#fCat').value);commit()})}});
 const TABS=['novo','fatura','resumo','lancamentos','cartao'];
 const TTL={fatura:'Fatura',resumo:'Resumo',lancamentos:'Gastos',cartao:'Cartão'};
-function setTitle(){$('#pgTitle').textContent=cur==='novo'?$('#fTitle').textContent:TTL[cur]||''}
+function setTitle(){const t=cur==='novo'?$('#fTitle').textContent:TTL[cur]||'';if($('#pgTitle').textContent!==t){$('#pgTitle').textContent=t;$('#pgTitleSm').textContent=t}}
 function show(t){if(!TABS.includes(t))t='novo';const ch=t!==cur;cur=t;TABS.forEach(x=>{$('#p-'+x).hidden=x!==t;$(`.tabs [data-tab="${x}"]`).setAttribute('aria-selected',String(x===t))});setTitle();if(ch)window.scrollTo(0,0);document.querySelectorAll('.chips.scroll').forEach(fadeEdge);if(t==='novo'&&!editId)hint()}
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 render();show(location.hash.slice(1)||ui.tab||'novo');
 if(ui.flash){toast(ui.flash);try{sessionStorage.setItem('finui',JSON.stringify({vk,rk,tab:cur}))}catch(e){}}
 {['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));}
-{const hd=$('.hd'),onS=()=>hd.classList.toggle('sm',scrollY>24);addEventListener('scroll',onS,{passive:true});onS();
+{const hd=$('.hd'),bt=$('.bigt'),onS=()=>{const on=scrollY>Math.max(24,bt.offsetHeight-30);if(on!==hd.classList.contains('sm'))hd.classList.toggle('sm',on)};addEventListener('scroll',onS,{passive:true});onS();
 let sT=null;const sShow=()=>{const t=sv.textContent.trim();clearTimeout(sT);sv.classList.toggle('show',!!t);if(t&&!/Não foi|Somente|Atualizado|Selecione|inválido/.test(t))sT=setTimeout(()=>sv.classList.remove('show'),2800)};
 new MutationObserver(sShow).observe(sv,{childList:true,characterData:true,subtree:true});sShow()}
 }</script>
