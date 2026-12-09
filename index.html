@@ -571,7 +571,7 @@ input,select,textarea,.csb{font-size:max(16px,1rem)}
 </div>
 <div class="panel" id="p-lancamentos" role="tabpanel" hidden>
 <section class="band"><div class="wrap">
-  <div class="sechd"><input id="q" type="search" placeholder="Buscar descrição, categoria ou pessoa" aria-label="Buscar lançamentos"></div>
+  <div class="sechd"><input id="q" type="search" placeholder="Buscar descrição, categoria, pessoa ou valor" aria-label="Buscar lançamentos"></div>
   <ul id="all" class="list"></ul>
 </div></section>
 </div>
@@ -812,7 +812,9 @@ function render(){
   const mine=x=>x.ps.filter(s=>s.p===catP).reduce((a,s)=>a+s.v,0),co={};rs.forEach(x=>{const v=mine(x);if(v)co[x.e.cat]=(co[x.e.cat]||0)+v});
   const cats=Object.entries(co).sort((a,b)=>b[1]-a[1]),ct=cats.reduce((a,c)=>a+c[1],0);
   drawPie(cats,ct,rs,mine);evoChips();drawEvo();
-  const qq=q.toLowerCase(),all=S.exp.filter(e=>!qq||(e.desc+' '+e.cat+' '+(MET[e.met]||'')+(e.rec?' assinatura mensal':'')+(e.due?' fora do cartão':'')+' '+shares(e).map(s=>s.p).join(' ')).toLowerCase().includes(qq)).sort((a,b)=>b.date.localeCompare(a.date));
+  const qq=q.trim().toLowerCase(),qv=qq.replace(/r\$|\s/g,''),isV=/\d/.test(qv)&&/^[\d.,]+$/.test(qv);
+  const amts=e=>{const n=inBill(e)&&!e.rec?(e.n||1):1,cs=[e.c,...shares(e).map(s=>s.c)];if(n>1)cs.push(part(e.c,n,0),part(e.c,n,n-1));return cs.flatMap(c=>{const f=fmtIn(c),pl=f.replace(/\./g,'');return[f,pl,pl.replace(',','.')]})};
+  const all=S.exp.filter(e=>!qq||(e.desc+' '+e.cat+' '+(MET[e.met]||'')+(e.rec?' assinatura mensal':'')+(e.due?' fora do cartão':'')+' '+shares(e).map(s=>s.p).join(' ')).toLowerCase().includes(qq)||(isV&&amts(e).some(a=>a.includes(qv)))).sort((a,b)=>b.date.localeCompare(a.date));
   $('#all').innerHTML=all.length?all.map(e=>row({e,i:0,n:1,v:e.c},true)).join(''):`<li class="empty">${S.exp.length?'Nada encontrado.':'Nenhum lançamento ainda. Adicione o primeiro gasto acima.'}</li>`;
   $('#clrSample').hidden=!S.exp.some(e=>e.sample);
   $('#cName').value=S.card.name;$('#cLim').value=fmtIn(S.card.limit||0);$('#cClose').value=S.card.close;$('#cDue').value=S.card.due;
